@@ -1,5 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { readdirSync } from 'node:fs';
+import { basename } from 'node:path';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configurer } from '../src/configurer';
@@ -24,10 +26,13 @@ export async function demarrer(messages: Message[] = []) {
   return app;
 }
 
-// Le PID évite les collisions entre fichiers de test exécutés en parallèle.
-let compteur = (process.pid % 10_000) * 1000;
-export const telephone = () =>
-  `+22177${String(++compteur).padStart(7, '0').slice(-7)}`;
+/** Une plage de 1 000 numéros par fichier : aucune collision en parallèle. */
+let compteur = 0;
+export function telephone() {
+  const fichiers = readdirSync(__dirname).sort();
+  const rang = fichiers.indexOf(basename(expect.getState().testPath!));
+  return `+22177${String(rang * 1000 + ++compteur).padStart(7, '0')}`;
+}
 
 export interface Corps {
   id: string;
@@ -98,3 +103,27 @@ export async function employe(
     api: await connecter(app, numero),
   };
 }
+
+export const creerProduit = async (api: Client, champs: object = {}) =>
+  (
+    await api
+      .post('/produits', { nom: 'Produit', prixVente: 1000, ...champs })
+      .expect(201)
+  ).body as Corps;
+
+export const depotPrincipal = async (api: Client) =>
+  ((await api.get('/depots').expect(200)).body as Corps[])[0].id;
+
+/** Télécharge un fichier tel quel. */
+export const telecharger = async (api: Client, chemin: string) =>
+  (
+    await api
+      .get(chemin)
+      .buffer()
+      .parse((res, cb) => {
+        const morceaux: Buffer[] = [];
+        res.on('data', (d: Buffer) => morceaux.push(d));
+        res.on('end', () => cb(null, Buffer.concat(morceaux)));
+      })
+      .expect(200)
+  ).body as Buffer;

@@ -24,6 +24,8 @@ import type { Request, Response } from 'express';
 import { Connecte, Permissions } from '../commun/acces';
 import type { Acteur } from '../commun/acteur';
 import { ActeurCourant } from '../commun/acteur';
+import type { FichierRecu } from '../commun/images';
+import { CORPS_FICHIER, envoyerImage, lireImage } from '../commun/images';
 import { ModifierEntrepriseDto } from './entreprise.dto';
 import { EntrepriseService } from './entreprise.service';
 import { LogoService, TAILLE_MAX_LOGO } from './logo.service';
@@ -60,23 +62,14 @@ export class EntrepriseController {
     @Req() req: Request,
     @Res() res: Response,
   ) {
-    const logo = await this.logo.lire(acteur);
-    res.set({ ETag: `"${logo.empreinte}"`, 'Cache-Control': 'private' });
-    if (req.fresh) return res.status(304).end();
-    res.type(logo.type).send(logo.contenu);
+    envoyerImage(req, res, await this.logo.lire(acteur));
   }
 
   /** PNG, JPEG ou WebP, 500 Ko au plus. */
   @Put('logo')
   @Permissions('entreprise:modifier')
   @ApiConsumes('multipart/form-data')
-  @ApiBody({
-    schema: {
-      type: 'object',
-      required: ['fichier'],
-      properties: { fichier: { type: 'string', format: 'binary' } },
-    },
-  })
+  @ApiBody(CORPS_FICHIER)
   @UseInterceptors(
     FileInterceptor('fichier', {
       limits: { fileSize: TAILLE_MAX_LOGO, files: 1 },
@@ -84,9 +77,9 @@ export class EntrepriseController {
   )
   remplacerLogo(
     @ActeurCourant() acteur: Acteur,
-    @UploadedFile() fichier?: { buffer: Buffer },
+    @UploadedFile() fichier?: FichierRecu,
   ) {
-    return this.logo.remplacer(acteur, fichier?.buffer);
+    return this.logo.remplacer(acteur, lireImage(fichier));
   }
 
   @Delete('logo')

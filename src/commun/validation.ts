@@ -1,6 +1,15 @@
 import { applyDecorators } from '@nestjs/common';
 import { Transform } from 'class-transformer';
-import { IsEmail, Matches, MaxLength, ValidateIf } from 'class-validator';
+import {
+  IsEmail,
+  IsInt,
+  IsNumber,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateIf,
+} from 'class-validator';
 
 /** Champ absent accepté ; contrairement à IsOptional, `null` reste refusé. */
 export const Facultatif = () =>
@@ -42,3 +51,23 @@ export const Email = () =>
     IsEmail({}, { message: 'Adresse e-mail invalide' }),
     MaxLength(254),
   );
+
+export const QUANTITE_MAX = 1_000_000_000;
+export const MONTANT_MAX = 1_000_000_000_000;
+
+const nombre = (decimales: number) =>
+  IsNumber({ maxDecimalPlaces: decimales, allowNaN: false });
+
+/** Quantité strictement positive, 3 décimales au plus. */
+export const Quantite = () =>
+  applyDecorators(nombre(3), Min(0.001), Max(QUANTITE_MAX));
+
+export const QuantiteOuZero = () =>
+  applyDecorators(nombre(3), Min(0), Max(QUANTITE_MAX));
+
+/** Montant en FCFA entiers. */
+export const Montant = () => applyDecorators(IsInt(), Min(0), Max(MONTANT_MAX));
+
+/** Minuscules sans accents, pour chercher « ecrou » et trouver « Écrou ». */
+export const sansAccents = (texte: string) =>
+  texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

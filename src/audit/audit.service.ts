@@ -4,6 +4,8 @@ import type { Tx } from '../bdd/bdd.service';
 import { BddService } from '../bdd/bdd.service';
 import { journalAudit, utilisateurs } from '../bdd/schema';
 import type { Acteur } from '../commun/acteur';
+import { decalage } from '../commun/pagination';
+import { masquerCouts } from '../permissions/couts';
 import type { FiltreAuditDto } from './audit.dto';
 
 export interface EvenementAudit {
@@ -32,8 +34,8 @@ export class AuditService {
     });
   }
 
-  lister(acteur: Acteur, f: FiltreAuditDto) {
-    return this.bdd.pourEntreprise(acteur.tenantId, (tx) =>
+  async lister(acteur: Acteur, f: FiltreAuditDto) {
+    const lignes = await this.bdd.pourEntreprise(acteur.tenantId, (tx) =>
       tx
         .select({
           id: journalAudit.id,
@@ -61,7 +63,8 @@ export class AuditService {
         )
         .orderBy(desc(journalAudit.creeLe), journalAudit.id)
         .limit(f.limite)
-        .offset((f.page - 1) * f.limite),
+        .offset(decalage(f)),
     );
+    return masquerCouts(acteur, lignes);
   }
 }

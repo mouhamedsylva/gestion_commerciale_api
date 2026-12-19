@@ -36,6 +36,20 @@
       "when": 1797608405288,
       "tag": "0004_securite_comptes",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797645747162,
+      "tag": "0005_produits_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797645750178,
+      "tag": "0006_securite_produits_stock",
+      "breakpoints": true
     }
   ]
 }

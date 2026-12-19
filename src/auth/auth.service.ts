@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { and, asc, eq, isNotNull } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import { BddService } from '../bdd/bdd.service';
-import { entreprises, roles, utilisateurs } from '../bdd/schema';
+import { depots, entreprises, roles, utilisateurs } from '../bdd/schema';
 import type { Acteur } from '../commun/acteur';
 import { PARAMETRES_DEFAUT } from '../entreprise/parametres';
 import { CODE_PROPRIETAIRE, ROLES_PREDEFINIS } from '../permissions/catalogue';
@@ -47,6 +47,7 @@ export class AuthService {
         essaiFinLe: new Date(Date.now() + DUREE_ESSAI_MS),
         parametres: PARAMETRES_DEFAUT,
       });
+      await tx.insert(depots).values({ tenantId, nom: 'Boutique principale' });
       const crees = await tx
         .insert(roles)
         .values(ROLES_PREDEFINIS.map((r) => ({ ...r, tenantId })))

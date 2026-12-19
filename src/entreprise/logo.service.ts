@@ -1,33 +1,12 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import { BddService } from '../bdd/bdd.service';
 import { logos } from '../bdd/schema';
 import type { Acteur } from '../commun/acteur';
+import type { Image } from '../commun/images';
 
 export const TAILLE_MAX_LOGO = 500 * 1024;
-
-/** Se fie au contenu, jamais au type annoncé. SVG exclu : il peut porter du script. */
-export function typeImage(o: Buffer): string | null {
-  if (o.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex'))) {
-    return 'image/png';
-  }
-  if (o.subarray(0, 3).equals(Buffer.from('ffd8ff', 'hex'))) {
-    return 'image/jpeg';
-  }
-  if (
-    o.toString('latin1', 0, 4) === 'RIFF' &&
-    o.toString('latin1', 8, 12) === 'WEBP'
-  ) {
-    return 'image/webp';
-  }
-  return null;
-}
 
 @Injectable()
 export class LogoService {
@@ -44,19 +23,15 @@ export class LogoService {
     return logo;
   }
 
-  async remplacer(acteur: Acteur, contenu: Buffer | undefined) {
-    const type = contenu && typeImage(contenu);
-    if (!type) {
-      throw new BadRequestException('Envoyez une image PNG, JPEG ou WebP');
-    }
-    const empreinte = createHash('sha256').update(contenu).digest('hex');
+  async remplacer(acteur: Acteur, image: Image) {
+    const { type, empreinte } = image;
     await this.bdd.pourEntreprise(acteur.tenantId, async (tx) => {
       await tx
         .insert(logos)
-        .values({ tenantId: acteur.tenantId, type, contenu, empreinte })
+        .values({ tenantId: acteur.tenantId, ...image })
         .onConflictDoUpdate({
           target: logos.tenantId,
-          set: { type, contenu, empreinte },
+          set: image,
         });
       await this.audit.consigner(tx, acteur, {
         action: 'modification',

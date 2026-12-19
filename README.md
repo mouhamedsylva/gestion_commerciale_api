@@ -1,6 +1,6 @@
 # API de gestion commerciale
 
-API REST (NestJS, PostgreSQL) de la plateforme de gestion commerciale et de stock. Lot 1 : comptes, double authentification, entreprises, utilisateurs, rôles, paramètres, état de l'abonnement et audit.
+API REST (NestJS, PostgreSQL) de la plateforme de gestion commerciale et de stock. Lot 1 : comptes, double authentification, entreprises, utilisateurs, rôles, paramètres, état de l'abonnement et audit. Lot 2 : produits, catégories, dépôts, stock, transferts, inventaires, alertes, import et export.
 
 ## Démarrer
 
@@ -32,6 +32,17 @@ Documentation interactive : http://localhost:3000/docs (désactivée en producti
 - **Audit.** Appeler `AuditService.consigner` dans la même transaction que l'action.
 - **Montants** en FCFA entiers, **taux** en points de base (1800 = 18 %).
 
+## Stock
+
+- **Un seul point d'écriture.** Toute variation passe par `MouvementsService.appliquer`, dans la transaction de l'opération (vente, réception…). Il met à jour le journal, le stock du dépôt, le total et le coût moyen. Ne jamais modifier `stocks`, `stock_total` ou `cout_moyen` ailleurs.
+- **Unité de base.** Le stock est compté dans l'unité de base, avec 3 décimales. `MouvementsService.convertir` traduit les conditionnements (« carton »).
+- **Coût moyen.** Seule une entrée avec `coutUnitaire` le fait changer.
+- **Prix d'achat.** Toute réponse qui en contient passe par `masquerCouts`.
+- **Numéros de documents.** Utiliser `numeroter` dans la transaction : ni trou, ni doublon.
+- **Inventaire.** L'écart est calculé au moment du comptage ; les ventes faites avant la validation sont conservées.
+
+Import de produits : `GET /produits/import/modele` donne le modèle, `POST /produits/import?simulation=true` vérifie sans enregistrer. À la moindre erreur, rien n'est importé.
+
 ## Connexion côté front
 
 `/auth/inscription` et `/auth/connexion` renvoient un jeton d'accès de 15 minutes, à envoyer dans `Authorization: Bearer`. Le jeton de session (30 jours) est dans un cookie `HttpOnly`, échangé par `POST /auth/rafraichir`. Le front et l'API doivent donc partager le même domaine principal.
@@ -41,6 +52,7 @@ Réponses à traiter dans le front :
 | Réponse | Signification |
 | --- | --- |
 | `401` avec `code: CODE_2FA_REQUIS` | Redemander la connexion en ajoutant le champ `code` |
+| `409` avec `code: STOCK_INSUFFISANT` | `produitId` et `disponible` indiquent la ligne à corriger |
 | `402` avec `code: ABONNEMENT_EXPIRE` | Lecture seule ; `GET /auth/moi` donne le statut et les dates |
 
 Le lien « mot de passe oublié » ouvre `FRONT_URL/reinitialiser#<jeton>`. La page envoie ce jeton à `POST /auth/mot-de-passe/reinitialiser`.

@@ -16,6 +16,7 @@ export const CATALOGUE = {
   utilisateurs: ['voir', 'creer', 'modifier'],
   roles: ['voir', 'creer', 'modifier', 'supprimer'],
   entreprise: ['modifier'],
+  depots: ['creer', 'modifier'],
   abonnement: ['voir', 'modifier'],
   audit: ['voir'],
   // Droits sensibles, accordés séparément des modules (USR-04).
@@ -61,6 +62,8 @@ export const ROLES_PREDEFINIS: RolePredefini[] = [
       'abonnement:voir',
       'abonnement:modifier',
       'entreprise:modifier',
+      'depots:creer',
+      'depots:modifier',
       'utilisateurs:creer',
       'utilisateurs:modifier',
       'roles:creer',

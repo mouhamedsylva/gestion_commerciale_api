@@ -12,6 +12,12 @@ const DOUBLONS: Record<string, string> = {
   utilisateurs_email_unique: 'Cette adresse e-mail est déjà utilisée',
   utilisateurs_telephone_unique: 'Ce numéro de téléphone est déjà utilisé',
   roles_nom_unique: 'Un rôle porte déjà ce nom',
+  depots_nom_unique: 'Un dépôt porte déjà ce nom',
+  categories_nom_unique: 'Une catégorie porte déjà ce nom à cet endroit',
+  produits_reference_unique: 'Cette référence est déjà utilisée',
+  produits_code_barres_unique: 'Ce code-barres est déjà utilisé',
+  unites_produit_code_barres_unique: 'Ce code-barres est déjà utilisé',
+  inventaires_en_cours_unique: 'Un inventaire est déjà en cours dans ce dépôt',
 };
 
 /** Traduit les violations d'unicité attendues en erreurs 409 lisibles. */
