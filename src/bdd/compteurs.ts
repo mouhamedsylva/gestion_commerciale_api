@@ -23,10 +23,17 @@ export async function reserver(
   return valeur - nombre + 1;
 }
 
-/** Numéro de document : `TRF-2026-00001`. */
-export async function numeroter(tx: Tx, tenantId: string, prefixe: string) {
+/** Numéro de document : `TRF-2026-00001`, ou `TRF-00001` sans l'année. */
+export async function numeroter(
+  tx: Tx,
+  tenantId: string,
+  prefixe: string,
+  avecAnnee = true,
+) {
   // Le Sénégal est à l'heure UTC toute l'année.
-  const annee = new Date().getUTCFullYear();
-  const n = await reserver(tx, tenantId, `${prefixe}:${annee}`);
-  return `${prefixe}-${annee}-${String(n).padStart(5, '0')}`;
+  const serie = avecAnnee
+    ? `${prefixe}-${new Date().getUTCFullYear()}`
+    : prefixe;
+  const n = await reserver(tx, tenantId, serie.replace('-', ':'));
+  return `${serie}-${String(n).padStart(5, '0')}`;
 }

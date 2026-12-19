@@ -47,7 +47,19 @@ export class ModifierParametresDto implements Partial<Parametres> {
   @Facultatif() @Prefixe() prefixeFacture?: string;
   @Facultatif() @Prefixe() prefixeDevis?: string;
   @Facultatif() @Prefixe() prefixeRecu?: string;
+  @Facultatif() @Prefixe() prefixeAvoir?: string;
   @Facultatif() @IsBoolean() numerotationAvecAnnee?: boolean;
+  @IsOptional()
+  @Nettoye()
+  @IsString()
+  @MaxLength(1000)
+  piedDePage?: string | null;
+  @IsOptional()
+  @Nettoye()
+  @IsString()
+  @MaxLength(500)
+  coordonneesPaiement?: string | null;
+  @Facultatif() @IsIn([58, 80]) largeurTicket?: 58 | 80;
 }
 
 export class ModifierEntrepriseDto {

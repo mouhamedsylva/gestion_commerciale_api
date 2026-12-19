@@ -8,6 +8,8 @@ export interface Environnement {
   /** 32 octets : chiffre les secrets de double authentification. */
   CLE_CHIFFREMENT: Buffer;
   FRONT_URL: string;
+  /** Adresse publique de cette API, pour les liens de partage. */
+  API_URL: string;
   SMTP_URL: string;
   EMAIL_EXPEDITEUR: string;
 }
@@ -39,15 +41,16 @@ export function validerEnvironnement(
   const NODE_ENV = texte('NODE_ENV', 'development');
   if (
     NODE_ENV === 'production' &&
-    !(texte('SMTP_URL') && texte('EMAIL_EXPEDITEUR'))
+    !(texte('SMTP_URL') && texte('EMAIL_EXPEDITEUR') && texte('API_URL'))
   ) {
     throw new Error(
-      'SMTP_URL et EMAIL_EXPEDITEUR sont obligatoires en production',
+      'SMTP_URL, EMAIL_EXPEDITEUR et API_URL sont obligatoires en production',
     );
   }
+  const PORT = entier(brut, 'PORT', 3000);
   return {
     NODE_ENV,
-    PORT: entier(brut, 'PORT', 3000),
+    PORT,
     DATABASE_URL: texte('DATABASE_URL'),
     JWT_SECRET: texte('JWT_SECRET'),
     CORS_ORIGINES: texte('CORS_ORIGINES')
@@ -57,6 +60,7 @@ export function validerEnvironnement(
     PROXYS_DE_CONFIANCE: entier(brut, 'PROXYS_DE_CONFIANCE', 0),
     CLE_CHIFFREMENT,
     FRONT_URL: texte('FRONT_URL').replace(/\/+$/, ''),
+    API_URL: texte('API_URL', `http://localhost:${PORT}`).replace(/\/+$/, ''),
     SMTP_URL: texte('SMTP_URL'),
     EMAIL_EXPEDITEUR: texte('EMAIL_EXPEDITEUR'),
   };

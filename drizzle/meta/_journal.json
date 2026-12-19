@@ -50,6 +50,20 @@
       "when": 1797645750178,
       "tag": "0006_securite_produits_stock",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797690507487,
+      "tag": "0007_ventes",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797690510370,
+      "tag": "0008_securite_ventes",
+      "breakpoints": true
     }
   ]
 }

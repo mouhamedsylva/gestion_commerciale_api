@@ -51,10 +51,15 @@ export class MouvementsService {
   /**
    * Applique les mouvements dans l'ordre, tous ou aucun. Les produits sont
    * verrouillés par identifiant croissant : deux opérations simultanées
-   * s'attendent sans jamais se bloquer mutuellement.
+   * s'attendent sans jamais se bloquer mutuellement. Renvoie le coût unitaire
+   * retenu pour chaque mouvement.
    */
-  async appliquer(tx: Tx, acteur: Acteur, mouvements: Mouvement[]) {
-    if (!mouvements.length) return;
+  async appliquer(
+    tx: Tx,
+    acteur: Acteur,
+    mouvements: Mouvement[],
+  ): Promise<number[]> {
+    if (!mouvements.length) return [];
     const ids = [...new Set(mouvements.map((m) => m.produitId))].sort();
     const fiches = new Map<
       string,
@@ -156,6 +161,7 @@ export class MouvementsService {
       FROM jsonb_to_recordset(${JSON.stringify(totaux)}::jsonb)
         AS v(id uuid, stock numeric, cout numeric)
       WHERE p.id = v.id`);
+    return journal.map((j) => j.coutUnitaire);
   }
 
   /** Ramène quantités et coûts à l'unité de base. */

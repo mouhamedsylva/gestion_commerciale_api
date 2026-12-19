@@ -23,6 +23,7 @@ import type { Acteur } from '../commun/acteur';
 import type { PaginationDto } from '../commun/pagination';
 import { decalage } from '../commun/pagination';
 import { lireParametres } from '../entreprise/lire-parametres';
+import { PREFIXES } from '../entreprise/parametres';
 import { possede } from '../permissions/catalogue';
 import { masquerCouts, voitCouts } from '../permissions/couts';
 import type { Mouvement } from './mouvements.service';
@@ -73,7 +74,7 @@ export class StockService {
         .insert(transferts)
         .values({
           tenantId: acteur.tenantId,
-          numero: await numeroter(tx, acteur.tenantId, 'TRF'),
+          numero: await numeroter(tx, acteur.tenantId, PREFIXES.transfert),
           depotSourceId: dto.depotSourceId,
           depotDestinationId: dto.depotDestinationId,
           motif: dto.motif,

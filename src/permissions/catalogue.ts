@@ -6,7 +6,7 @@
 export const CATALOGUE = {
   produits: ['voir', 'creer', 'modifier', 'archiver', 'importer', 'exporter'],
   stock: ['voir', 'entrer', 'sortir', 'inventorier', 'valider', 'exporter'],
-  ventes: ['voir', 'creer', 'encaisser', 'exporter'],
+  ventes: ['voir', 'creer', 'encaisser', 'cloturer', 'exporter'],
   achats: ['voir', 'creer', 'modifier', 'receptionner', 'exporter'],
   clients: ['voir', 'creer', 'modifier', 'exporter'],
   fournisseurs: ['voir', 'creer', 'modifier', 'exporter'],

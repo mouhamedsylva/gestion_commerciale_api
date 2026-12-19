@@ -65,7 +65,7 @@ export class EntrepriseController {
     envoyerImage(req, res, await this.logo.lire(acteur));
   }
 
-  /** PNG, JPEG ou WebP, 500 Ko au plus. */
+  /** PNG ou JPEG (seuls formats imprimables en PDF), 500 Ko au plus. */
   @Put('logo')
   @Permissions('entreprise:modifier')
   @ApiConsumes('multipart/form-data')
@@ -79,7 +79,7 @@ export class EntrepriseController {
     @ActeurCourant() acteur: Acteur,
     @UploadedFile() fichier?: FichierRecu,
   ) {
-    return this.logo.remplacer(acteur, lireImage(fichier));
+    return this.logo.remplacer(acteur, lireImage(fichier, false));
   }
 
   @Delete('logo')

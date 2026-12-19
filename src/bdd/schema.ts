@@ -1,7 +1,10 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
+  check,
   customType,
+  date as jour,
   foreignKey,
   index,
   inet,
@@ -18,6 +21,13 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { Parametres } from '../entreprise/parametres';
+import type {
+  ClientFige,
+  ComptageMode,
+  Emetteur,
+  LigneChiffree,
+  ModeReglement,
+} from '../ventes/types';
 
 /*
  * Chaque table porte `tenant_id`. Les politiques RLS et les droits du rôle
@@ -103,6 +113,8 @@ export const utilisateurs = pgTable(
       .array()
       .notNull()
       .default(sql`'{}'::text[]`),
+    /** Remise maximale en points de base ; vide : sans plafond. */
+    remiseMax: integer('remise_max'),
     derniereConnexionLe: date('derniere_connexion_le'),
     creeLe: date('cree_le').notNull().defaultNow(),
   },
@@ -531,6 +543,410 @@ export const inventaireLignes = pgTable(
     foreignKey({
       name: 'inventaire_lignes_compte_par_fk',
       columns: [t.tenantId, t.comptePar],
+      foreignColumns: [utilisateurs.tenantId, utilisateurs.id],
+    }),
+  ],
+);
+
+export const clients = pgTable(
+  'clients',
+  {
+    id: uuid().notNull().defaultRandom(),
+    tenantId: tenantId(),
+    nom: text().notNull(),
+    telephone: text(),
+    email: text(),
+    adresse: text(),
+    ninea: text(),
+    rccm: text(),
+    /** Grille de prix appliquée à ses achats. */
+    niveau: niveauPrixEnum().notNull().default('detail'),
+    /** Vide : plafond par défaut de l'entreprise. */
+    plafondCredit: montant('plafond_credit'),
+    /** Total dû, tenu à jour avec chaque vente, paiement et avoir. */
+    solde: montant('solde').notNull().default(0),
+    notes: text(),
+    recherche: text().notNull(),
+    archiveLe: date('archive_le'),
+    creeLe: date('cree_le').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'clients_pk', columns: [t.tenantId, t.id] }),
+    index('clients_nom_idx').on(t.tenantId, t.nom, t.id),
+    check('clients_solde_positif', sql`solde >= 0`),
+  ],
+);
+
+export const typeDevisEnum = pgEnum('type_devis', ['devis', 'commande']);
+export const statutDevisEnum = pgEnum('statut_devis', [
+  'en_cours',
+  'converti',
+  'annule',
+]);
+
+/** Devis et bons de commande client : prix promis, sans effet sur le stock. */
+export const devis = pgTable(
+  'devis',
+  {
+    id: uuid().notNull(),
+    tenantId: tenantId(),
+    numero: text().notNull(),
+    type: typeDevisEnum().notNull(),
+    statut: statutDevisEnum().notNull().default('en_cours'),
+    /** Devis dont cette commande est issue. */
+    origineId: uuid('origine_id'),
+    clientId: uuid('client_id'),
+    client: jsonb().$type<ClientFige>(),
+    emetteur: jsonb().$type<Emetteur>().notNull(),
+    lignes: jsonb().$type<LigneChiffree[]>().notNull(),
+    total: montant('total').notNull(),
+    tva: montant('tva').notNull(),
+    remise: montant('remise').notNull(),
+    remiseGlobale: montant('remise_globale').notNull(),
+    valideJusquau: jour('valide_jusquau'),
+    note: text(),
+    vendeurId: uuid('vendeur_id').notNull(),
+    creeLe: date('cree_le').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'devis_pk', columns: [t.tenantId, t.id] }),
+    unique('devis_numero_unique').on(t.tenantId, t.numero),
+    index('devis_date_idx').on(t.tenantId, t.creeLe),
+    foreignKey({
+      name: 'devis_origine_fk',
+      columns: [t.tenantId, t.origineId],
+      foreignColumns: [t.tenantId, t.id],
+    }),
+    foreignKey({
+      name: 'devis_client_fk',
+      columns: [t.tenantId, t.clientId],
+      foreignColumns: [clients.tenantId, clients.id],
+    }),
+    foreignKey({
+      name: 'devis_vendeur_fk',
+      columns: [t.tenantId, t.vendeurId],
+      foreignColumns: [utilisateurs.tenantId, utilisateurs.id],
+    }),
+  ],
+);
+
+export const typeVenteEnum = pgEnum('type_vente', ['recu', 'facture']);
+
+/**
+ * Vente validée : figée. L'application ne peut modifier que `paye`, `avoirs`
+ * et `reste_du` ; toute correction passe par un avoir.
+ */
+export const ventes = pgTable(
+  'ventes',
+  {
+    id: uuid().notNull(),
+    tenantId: tenantId(),
+    numero: text().notNull(),
+    type: typeVenteEnum().notNull(),
+    clientId: uuid('client_id'),
+    client: jsonb().$type<ClientFige>(),
+    emetteur: jsonb().$type<Emetteur>().notNull(),
+    depotId: uuid('depot_id').notNull(),
+    vendeurId: uuid('vendeur_id').notNull(),
+    devisId: uuid('devis_id'),
+    total: montant('total').notNull(),
+    /** TVA comprise dans `total`. */
+    tva: montant('tva').notNull(),
+    remise: montant('remise').notNull(),
+    remiseGlobale: montant('remise_globale').notNull(),
+    /** Encaissements moins remboursements. */
+    paye: montant('paye').notNull(),
+    avoirs: montant('avoirs').notNull().default(0),
+    resteDu: montant('reste_du').notNull(),
+    echeanceLe: jour('echeance_le'),
+    note: text(),
+    creeLe: date('cree_le').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'ventes_pk', columns: [t.tenantId, t.id] }),
+    unique('ventes_numero_unique').on(t.tenantId, t.numero),
+    unique('ventes_devis_unique').on(t.tenantId, t.devisId),
+    index('ventes_date_idx').on(t.tenantId, t.creeLe),
+    index('ventes_client_idx').on(t.tenantId, t.clientId, t.creeLe),
+    check(
+      'ventes_equilibre',
+      sql`reste_du = total - avoirs - paye AND reste_du >= 0 AND paye >= 0 AND avoirs >= 0`,
+    ),
+    foreignKey({
+      name: 'ventes_client_fk',
+      columns: [t.tenantId, t.clientId],
+      foreignColumns: [clients.tenantId, clients.id],
+    }),
+    foreignKey({
+      name: 'ventes_depot_fk',
+      columns: [t.tenantId, t.depotId],
+      foreignColumns: [depots.tenantId, depots.id],
+    }),
+    foreignKey({
+      name: 'ventes_vendeur_fk',
+      columns: [t.tenantId, t.vendeurId],
+      foreignColumns: [utilisateurs.tenantId, utilisateurs.id],
+    }),
+    foreignKey({
+      name: 'ventes_devis_fk',
+      columns: [t.tenantId, t.devisId],
+      foreignColumns: [devis.tenantId, devis.id],
+    }),
+  ],
+);
+
+export const venteLignes = pgTable(
+  'vente_lignes',
+  {
+    tenantId: tenantId(),
+    venteId: uuid('vente_id').notNull(),
+    position: integer().notNull(),
+    produitId: produitId(),
+    designation: text().notNull(),
+    reference: text().notNull(),
+    unite: text().notNull(),
+    facteur: quantite('facteur').notNull(),
+    quantite: quantite('quantite').notNull(),
+    quantiteBase: quantite('quantite_base').notNull(),
+    prixUnitaire: montant('prix_unitaire').notNull(),
+    remise: montant('remise').notNull(),
+    remiseGlobale: montant('remise_globale').notNull(),
+    tvaTaux: integer('tva_taux').notNull(),
+    tva: montant('tva').notNull(),
+    total: montant('total').notNull(),
+    /** Coût d'une unité de base au moment de la vente. */
+    coutUnitaire: cout('cout_unitaire').notNull(),
+    quantiteRetournee: quantite('quantite_retournee').notNull().default(0),
+    montantRetourne: montant('montant_retourne').notNull().default(0),
+  },
+  (t) => [
+    primaryKey({
+      name: 'vente_lignes_pk',
+      columns: [t.tenantId, t.venteId, t.position],
+    }),
+    index('vente_lignes_produit_idx').on(t.tenantId, t.produitId),
+    check(
+      'vente_lignes_retour',
+      sql`quantite_retournee BETWEEN 0 AND quantite AND montant_retourne BETWEEN 0 AND total`,
+    ),
+    foreignKey({
+      name: 'vente_lignes_vente_fk',
+      columns: [t.tenantId, t.venteId],
+      foreignColumns: [ventes.tenantId, ventes.id],
+    }),
+    foreignKey({
+      name: 'vente_lignes_produit_fk',
+      columns: [t.tenantId, t.produitId],
+      foreignColumns: [produits.tenantId, produits.id],
+    }),
+  ],
+);
+
+/** Retour ou annulation : seule façon de corriger une vente. */
+export const avoirs = pgTable(
+  'avoirs',
+  {
+    id: uuid().notNull(),
+    tenantId: tenantId(),
+    numero: text().notNull(),
+    venteId: uuid('vente_id').notNull(),
+    motif: text().notNull(),
+    emetteur: jsonb().$type<Emetteur>().notNull(),
+    total: montant('total').notNull(),
+    tva: montant('tva').notNull(),
+    /** Part rendue au client ; le reste a réduit sa dette. */
+    rembourse: montant('rembourse').notNull(),
+    utilisateurId: uuid('utilisateur_id').notNull(),
+    creeLe: date('cree_le').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'avoirs_pk', columns: [t.tenantId, t.id] }),
+    unique('avoirs_numero_unique').on(t.tenantId, t.numero),
+    index('avoirs_vente_idx').on(t.tenantId, t.venteId),
+    index('avoirs_date_idx').on(t.tenantId, t.creeLe),
+    foreignKey({
+      name: 'avoirs_vente_fk',
+      columns: [t.tenantId, t.venteId],
+      foreignColumns: [ventes.tenantId, ventes.id],
+    }),
+    foreignKey({
+      name: 'avoirs_utilisateur_fk',
+      columns: [t.tenantId, t.utilisateurId],
+      foreignColumns: [utilisateurs.tenantId, utilisateurs.id],
+    }),
+  ],
+);
+
+export const avoirLignes = pgTable(
+  'avoir_lignes',
+  {
+    tenantId: tenantId(),
+    avoirId: uuid('avoir_id').notNull(),
+    venteId: uuid('vente_id').notNull(),
+    position: integer().notNull(),
+    quantite: quantite('quantite').notNull(),
+    total: montant('total').notNull(),
+    /** Faux pour une marchandise abîmée, qui ne revient pas en stock. */
+    reintegre: boolean().notNull(),
+  },
+  (t) => [
+    primaryKey({
+      name: 'avoir_lignes_pk',
+      columns: [t.tenantId, t.avoirId, t.position],
+    }),
+    foreignKey({
+      name: 'avoir_lignes_avoir_fk',
+      columns: [t.tenantId, t.avoirId],
+      foreignColumns: [avoirs.tenantId, avoirs.id],
+    }),
+    foreignKey({
+      name: 'avoir_lignes_ligne_fk',
+      columns: [t.tenantId, t.venteId, t.position],
+      foreignColumns: [
+        venteLignes.tenantId,
+        venteLignes.venteId,
+        venteLignes.position,
+      ],
+    }),
+  ],
+);
+
+export const cloturesCaisse = pgTable(
+  'clotures_caisse',
+  {
+    id: uuid().notNull(),
+    tenantId: tenantId(),
+    numero: text().notNull(),
+    depotId: uuid('depot_id').notNull(),
+    fondDeCaisse: montant('fond_de_caisse').notNull(),
+    detail: jsonb().$type<ComptageMode[]>().notNull(),
+    /** Somme des écarts des modes comptés. */
+    ecart: montant('ecart').notNull(),
+    note: text(),
+    utilisateurId: uuid('utilisateur_id').notNull(),
+    creeLe: date('cree_le').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'clotures_caisse_pk', columns: [t.tenantId, t.id] }),
+    unique('clotures_caisse_numero_unique').on(t.tenantId, t.numero),
+    index('clotures_caisse_date_idx').on(t.tenantId, t.depotId, t.creeLe),
+    foreignKey({
+      name: 'clotures_caisse_depot_fk',
+      columns: [t.tenantId, t.depotId],
+      foreignColumns: [depots.tenantId, depots.id],
+    }),
+    foreignKey({
+      name: 'clotures_caisse_utilisateur_fk',
+      columns: [t.tenantId, t.utilisateurId],
+      foreignColumns: [utilisateurs.tenantId, utilisateurs.id],
+    }),
+  ],
+);
+
+/** Encaissements (positifs) et remboursements (négatifs). */
+export const paiements = pgTable(
+  'paiements',
+  {
+    id: uuid().notNull(),
+    tenantId: tenantId(),
+    numero: text().notNull(),
+    venteId: uuid('vente_id').notNull(),
+    /** Renseigné pour un remboursement. */
+    avoirId: uuid('avoir_id'),
+    mode: text().$type<ModeReglement>().notNull(),
+    montant: montant('montant').notNull(),
+    /** Espèces remises par le client, pour la monnaie à rendre. */
+    recu: montant('recu'),
+    reference: text(),
+    /** Reste dû sur la vente après ce paiement. */
+    resteApres: montant('reste_apres').notNull(),
+    /** Caisse qui a reçu ou rendu l'argent. */
+    depotId: uuid('depot_id').notNull(),
+    utilisateurId: uuid('utilisateur_id').notNull(),
+    /** Vide tant que la caisse n'est pas clôturée. */
+    clotureId: uuid('cloture_id'),
+    creeLe: date('cree_le').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'paiements_pk', columns: [t.tenantId, t.id] }),
+    unique('paiements_numero_unique').on(t.tenantId, t.numero),
+    index('paiements_vente_idx').on(t.tenantId, t.venteId),
+    index('paiements_caisse_idx')
+      .on(t.tenantId, t.depotId)
+      .where(sql`cloture_id IS NULL`),
+    check('paiements_non_nul', sql`montant <> 0`),
+    foreignKey({
+      name: 'paiements_vente_fk',
+      columns: [t.tenantId, t.venteId],
+      foreignColumns: [ventes.tenantId, ventes.id],
+    }),
+    foreignKey({
+      name: 'paiements_avoir_fk',
+      columns: [t.tenantId, t.avoirId],
+      foreignColumns: [avoirs.tenantId, avoirs.id],
+    }),
+    foreignKey({
+      name: 'paiements_depot_fk',
+      columns: [t.tenantId, t.depotId],
+      foreignColumns: [depots.tenantId, depots.id],
+    }),
+    foreignKey({
+      name: 'paiements_utilisateur_fk',
+      columns: [t.tenantId, t.utilisateurId],
+      foreignColumns: [utilisateurs.tenantId, utilisateurs.id],
+    }),
+    foreignKey({
+      name: 'paiements_cloture_fk',
+      columns: [t.tenantId, t.clotureId],
+      foreignColumns: [cloturesCaisse.tenantId, cloturesCaisse.id],
+    }),
+  ],
+);
+
+export const bonsLivraison = pgTable(
+  'bons_livraison',
+  {
+    id: uuid().notNull().defaultRandom(),
+    tenantId: tenantId(),
+    numero: text().notNull(),
+    venteId: uuid('vente_id').notNull(),
+    adresse: text(),
+    utilisateurId: uuid('utilisateur_id').notNull(),
+    creeLe: date('cree_le').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'bons_livraison_pk', columns: [t.tenantId, t.id] }),
+    unique('bons_livraison_numero_unique').on(t.tenantId, t.numero),
+    unique('bons_livraison_vente_unique').on(t.tenantId, t.venteId),
+    foreignKey({
+      name: 'bons_livraison_vente_fk',
+      columns: [t.tenantId, t.venteId],
+      foreignColumns: [ventes.tenantId, ventes.id],
+    }),
+    foreignKey({
+      name: 'bons_livraison_utilisateur_fk',
+      columns: [t.tenantId, t.utilisateurId],
+      foreignColumns: [utilisateurs.tenantId, utilisateurs.id],
+    }),
+  ],
+);
+
+/** Panier mis en attente, supprimé à la reprise : ni numéro, ni effet. */
+export const paniers = pgTable(
+  'paniers',
+  {
+    id: uuid().notNull().defaultRandom(),
+    tenantId: tenantId(),
+    nom: text().notNull(),
+    contenu: jsonb().notNull(),
+    utilisateurId: uuid('utilisateur_id').notNull(),
+    creeLe: date('cree_le').notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ name: 'paniers_pk', columns: [t.tenantId, t.id] }),
+    foreignKey({
+      name: 'paniers_utilisateur_fk',
+      columns: [t.tenantId, t.utilisateurId],
       foreignColumns: [utilisateurs.tenantId, utilisateurs.id],
     }),
   ],

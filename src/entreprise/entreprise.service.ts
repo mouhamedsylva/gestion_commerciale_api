@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { AuditService } from '../audit/audit.service';
 import type { Tx } from '../bdd/bdd.service';
@@ -8,7 +8,7 @@ import type { Acteur } from '../commun/acteur';
 import { etatAbonnement } from './abonnement';
 import type { ModifierEntrepriseDto } from './entreprise.dto';
 import type { Parametres } from './parametres';
-import { PARAMETRES_DEFAUT } from './parametres';
+import { PARAMETRES_DEFAUT, PREFIXES } from './parametres';
 
 type Ligne = typeof entreprises.$inferSelect;
 
@@ -17,6 +17,22 @@ const completer = (e: Ligne): Ligne => ({
   ...e,
   parametres: { ...PARAMETRES_DEFAUT, ...e.parametres },
 });
+
+/** Deux documents au même préfixe partageraient une numérotation trouée. */
+function exigerPrefixesDistincts(p: Parametres) {
+  const tous = [
+    p.prefixeFacture,
+    p.prefixeDevis,
+    p.prefixeRecu,
+    p.prefixeAvoir,
+    ...Object.values(PREFIXES),
+  ];
+  if (new Set(tous).size !== tous.length) {
+    throw new BadRequestException(
+      'Chaque type de document doit avoir son propre préfixe',
+    );
+  }
+}
 
 @Injectable()
 export class EntrepriseService {
@@ -40,9 +56,11 @@ export class EntrepriseService {
       const definis = Object.fromEntries(
         Object.entries(parametres ?? {}).filter(([, v]) => v !== undefined),
       ) as Partial<Parametres>;
+      const nouveaux = { ...avant.parametres, ...definis };
+      exigerPrefixesDistincts(nouveaux);
       const [apres] = await tx
         .update(entreprises)
-        .set({ ...champs, parametres: { ...avant.parametres, ...definis } })
+        .set({ ...champs, parametres: nouveaux })
         .where(eq(entreprises.id, acteur.tenantId))
         .returning();
       await this.audit.consigner(tx, acteur, {

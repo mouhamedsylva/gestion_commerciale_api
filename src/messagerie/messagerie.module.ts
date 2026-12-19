@@ -7,6 +7,7 @@ export interface Message {
   a: string;
   sujet: string;
   texte: string;
+  piecesJointes?: { nom: string; contenu: Buffer }[];
 }
 
 /** Envoi d'e-mails par n'importe quel fournisseur SMTP. */
@@ -22,7 +23,7 @@ export class MessagerieService {
     this.expediteur = config.get('EMAIL_EXPEDITEUR', { infer: true });
   }
 
-  async envoyer({ a, sujet, texte }: Message) {
+  async envoyer({ a, sujet, texte, piecesJointes }: Message) {
     if (!this.transport) {
       // Développement uniquement : SMTP_URL est obligatoire en production.
       this.logger.warn(`E-mail non envoyé (SMTP_URL vide)\n${sujet}\n${texte}`);
@@ -33,6 +34,10 @@ export class MessagerieService {
       to: a,
       subject: sujet,
       text: texte,
+      attachments: piecesJointes?.map(({ nom, contenu }) => ({
+        filename: nom,
+        content: contenu,
+      })),
     });
   }
 }

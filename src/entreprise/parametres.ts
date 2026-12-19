@@ -9,6 +9,16 @@ export const MODES_PAIEMENT = [
 ] as const;
 export type ModePaiement = (typeof MODES_PAIEMENT)[number];
 
+/** Préfixes des documents sans réglage ; un préfixe choisi ne peut pas les reprendre. */
+export const PREFIXES = {
+  transfert: 'TRF',
+  inventaire: 'INV',
+  commande: 'BC',
+  bonLivraison: 'BL',
+  paiement: 'PAI',
+  cloture: 'CL',
+} as const;
+
 /** Paramètres métier de l'entreprise (PAR-01 à PAR-03). Montants en FCFA entiers. */
 export interface Parametres {
   tvaActive: boolean;
@@ -23,7 +33,14 @@ export interface Parametres {
   prefixeFacture: string;
   prefixeDevis: string;
   prefixeRecu: string;
+  prefixeAvoir: string;
   numerotationAvecAnnee: boolean;
+  /** Mentions légales, conditions, message de remerciement. */
+  piedDePage: string | null;
+  /** Compte bancaire et numéros mobile money imprimés sur les factures. */
+  coordonneesPaiement: string | null;
+  /** Largeur du papier de l'imprimante thermique, en mm. */
+  largeurTicket: 58 | 80;
 }
 
 export const PARAMETRES_DEFAUT: Parametres = {
@@ -37,5 +54,9 @@ export const PARAMETRES_DEFAUT: Parametres = {
   prefixeFacture: 'FAC',
   prefixeDevis: 'DEV',
   prefixeRecu: 'REC',
+  prefixeAvoir: 'AV',
   numerotationAvecAnnee: true,
+  piedDePage: null,
+  coordonneesPaiement: null,
+  largeurTicket: 80,
 };

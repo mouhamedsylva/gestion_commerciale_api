@@ -31,11 +31,16 @@ function typeImage(o: Buffer): string | null {
   return null;
 }
 
-export function lireImage(fichier: FichierRecu | undefined): Image {
+export function lireImage(
+  fichier: FichierRecu | undefined,
+  webp = true,
+): Image {
   const contenu = fichier?.buffer;
   const type = contenu && typeImage(contenu);
-  if (!type) {
-    throw new BadRequestException('Envoyez une image PNG, JPEG ou WebP');
+  if (!type || (type === 'image/webp' && !webp)) {
+    throw new BadRequestException(
+      `Envoyez une image ${webp ? 'PNG, JPEG ou WebP' : 'PNG ou JPEG'}`,
+    );
   }
   return {
     type,

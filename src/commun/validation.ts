@@ -68,6 +68,12 @@ export const QuantiteOuZero = () =>
 /** Montant en FCFA entiers. */
 export const Montant = () => applyDecorators(IsInt(), Min(0), Max(MONTANT_MAX));
 
+/** Booléen passé dans l'URL : `?archives=true`. */
+export const BooleenUrl = () =>
+  Transform(({ value }: { value: unknown }) =>
+    value === 'true' ? true : value === 'false' ? false : value,
+  );
+
 /** Minuscules sans accents, pour chercher « ecrou » et trouver « Écrou ». */
 export const sansAccents = (texte: string) =>
   texte.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();

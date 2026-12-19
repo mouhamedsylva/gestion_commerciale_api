@@ -1,4 +1,4 @@
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import { PaginationDto } from '../commun/pagination';
 import {
+  BooleenUrl,
   Facultatif,
   Montant,
   Nettoye,
@@ -120,11 +121,6 @@ export class ModifierProduitDto extends ChampsProduitDto {
   @Facultatif() @Montant() prixVente?: number;
   @Facultatif() @IsBoolean() archive?: boolean;
 }
-
-const BooleenUrl = () =>
-  Transform(({ value }: { value: unknown }) =>
-    value === 'true' ? true : value === 'false' ? false : value,
-  );
 
 export class FiltreProduitsDto extends PaginationDto {
   /** Mots cherchés dans le nom, la référence et le code-barres. */

@@ -4,12 +4,32 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "transform": {
-    "^.+\\.(t|j)s$": [
+    "^.+\\.ts$": [
       "ts-jest",
       {
         "transpilation": true
       }
+    ],
+    "node_modules.+\\.js$": [
+      "ts-jest",
+      {
+        "transpilation": true,
+        "diagnostics": false,
+        "tsconfig": {
+          "allowJs": true,
+          "module": "commonjs",
+          "moduleResolution": "node10",
+          "target": "ES2023",
+          "esModuleInterop": true
+        }
+      }
     ]
+  },
+  "transformIgnorePatterns": [
+    "node_modules[/\\\\](?!(pdfmake|fontkit|brotli|dfa|restructure|unicode-properties|unicode-trie|linebreak|png-js|@noble|@pdfmake)[/\\\\])"
+  ],
+  "moduleNameMapper": {
+    "^#binary-trie$": "<rootDir>/../node_modules/unicode-properties/binaryTrie.browser.js"
   },
   "maxWorkers": 3
 }

@@ -18,6 +18,7 @@ const DOUBLONS: Record<string, string> = {
   produits_code_barres_unique: 'Ce code-barres est déjà utilisé',
   unites_produit_code_barres_unique: 'Ce code-barres est déjà utilisé',
   inventaires_en_cours_unique: 'Un inventaire est déjà en cours dans ce dépôt',
+  paiements_pk: 'Ce paiement est déjà enregistré',
 };
 
 /** Traduit les violations d'unicité attendues en erreurs 409 lisibles. */

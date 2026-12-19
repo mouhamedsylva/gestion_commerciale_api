@@ -31,6 +31,7 @@ import { brancheDe } from '../categories/categories.service';
 import type { Acteur } from '../commun/acteur';
 import type { PaginationDto } from '../commun/pagination';
 import { decalage } from '../commun/pagination';
+import { PREFIXES } from '../entreprise/parametres';
 import { masquerCouts } from '../permissions/couts';
 import { filtreRecherche } from '../produits/produits.service';
 import { ajouter } from '../stock/calculs';
@@ -70,7 +71,7 @@ export class InventairesService {
         .values({
           ...dto,
           tenantId: acteur.tenantId,
-          numero: await numeroter(tx, acteur.tenantId, 'INV'),
+          numero: await numeroter(tx, acteur.tenantId, PREFIXES.inventaire),
           creePar: acteur.id,
         })
         .returning({ id: inventaires.id, numero: inventaires.numero });

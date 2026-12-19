@@ -33,6 +33,7 @@ import { brancheDe, CategoriesService } from '../categories/categories.service';
 import type { Acteur } from '../commun/acteur';
 import type { Image } from '../commun/images';
 import { decalage } from '../commun/pagination';
+import { contientMots } from '../commun/recherche';
 import { sansAccents } from '../commun/validation';
 import { lireParametres } from '../entreprise/lire-parametres';
 import { possede } from '../permissions/catalogue';
@@ -68,18 +69,8 @@ export const texteRecherche = (p: {
   codeBarres?: string | null;
 }) => sansAccents(`${p.nom} ${p.reference} ${p.codeBarres ?? ''}`);
 
-/** Tous les mots doivent être présents, dans n'importe quel ordre. */
-export function filtreRecherche(saisie: string | undefined) {
-  const mots = sansAccents(saisie ?? '')
-    .split(/\s+/)
-    .filter(Boolean);
-  return and(
-    ...mots.map(
-      (m) =>
-        sql`${produits.recherche} LIKE ${`%${m.replace(/[\\%_]/g, '\\$&')}%`}`,
-    ),
-  );
-}
+export const filtreRecherche = (saisie: string | undefined) =>
+  contientMots(produits.recherche, saisie);
 
 @Injectable()
 export class ProduitsService {

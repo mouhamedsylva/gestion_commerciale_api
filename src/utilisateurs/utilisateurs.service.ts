@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -28,6 +29,7 @@ const VUE = {
   email: utilisateurs.email,
   statut: utilisateurs.statut,
   roleId: utilisateurs.roleId,
+  remiseMax: utilisateurs.remiseMax,
   deuxFacteursLe: utilisateurs.totpActiveLe,
   derniereConnexionLe: utilisateurs.derniereConnexionLe,
   creeLe: utilisateurs.creeLe,
@@ -62,6 +64,9 @@ export class UtilisateursService {
       const plan = await this.verrouillerEntreprise(tx);
       exigerDelegation(acteur, (await this.role(tx, dto.roleId)).permissions);
       await this.exigerPlaceDisponible(tx, plan);
+      if (dto.remiseMax !== undefined) {
+        await this.exigerPlafondRemise(tx, acteur, dto.remiseMax);
+      }
       const [cree] = await tx
         .insert(utilisateurs)
         .values({ ...champs, motDePasseHash, tenantId: acteur.tenantId })
@@ -89,7 +94,12 @@ export class UtilisateursService {
         email: dto.email === undefined ? avant.email : dto.email,
         roleId: dto.roleId ?? avant.roleId,
         statut: dto.statut ?? avant.statut,
+        remiseMax:
+          dto.remiseMax === undefined ? avant.remiseMax : dto.remiseMax,
       };
+      if (cible.remiseMax !== avant.remiseMax) {
+        await this.exigerPlafondRemise(tx, acteur, cible.remiseMax);
+      }
       this.exigerIdentifiant(cible);
 
       const nouveauRole =
@@ -202,6 +212,21 @@ export class UtilisateursService {
       throw new ConflictException(
         `Votre abonnement est limité à ${limite} utilisateurs actifs`,
       );
+    }
+  }
+
+  /** Personne n'accorde, même à soi, un plafond plus haut que le sien. */
+  private async exigerPlafondRemise(
+    tx: Tx,
+    acteur: Acteur,
+    demande: number | null,
+  ) {
+    const [{ remiseMax }] = await tx
+      .select({ remiseMax: utilisateurs.remiseMax })
+      .from(utilisateurs)
+      .where(eq(utilisateurs.id, acteur.id));
+    if (remiseMax !== null && (demande === null || demande > remiseMax)) {
+      throw new ForbiddenException('Cette remise dépasse votre propre plafond');
     }
   }
 
